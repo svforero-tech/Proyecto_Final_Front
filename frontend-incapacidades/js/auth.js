@@ -1,78 +1,62 @@
-import { loginRequest, logoutRequest } from './services/auth_service.js';
+import { loginRequest, logoutRequest, validarSesionRequest } from './services/auth_service.js';
+import { clearSession, getToken, saveSession } from './services/session.js';
 import { mostrarMensaje } from './components/ui_components.js';
 
-const loginForm = document.getElementById('loginForm');
-const loginSection = document.getElementById('loginSection');
-const navbar = document.getElementById('navbar');
-const btnLogout = document.getElementById('btnLogout');
-const alertBox = document.getElementById('alertBox');
+const form = document.getElementById('form-login');
+const message = document.getElementById('auth-msg');
 
-function actualizarEstadoVista() {
-  const token = localStorage.getItem('token');
-  const autenticado = Boolean(token);
-
-  loginSection.style.display = autenticado ? 'none' : 'block';
-  navbar.style.display = autenticado ? 'block' : 'none';
-
-  if (autenticado) {
-    document.getElementById('empleadosSection').style.display = 'block';
-    document.dispatchEvent(new CustomEvent('sesion:activa'));
-  } else {
-    document.getElementById('empleadosSection').style.display = 'none';
-    document.getElementById('incapacidadesSection').style.display = 'none';
-    document.getElementById('seguimientoSection').style.display = 'none';
-  }
-}
-
-loginForm?.addEventListener('submit', async (event) => {
+form?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const identificador = document.getElementById('identificador').value.trim();
-  const contrasena = document.getElementById('contrasena').value;
+  const formData = new FormData(form);
+  const usuario = String(formData.get('usuario') || '').trim();
+  const contrasena = String(formData.get('contrasena') || '');
 
-  if (!identificador || !contrasena) {
-    mostrarMensaje(alertBox, 'Complete usuario/correo y contraseña.', 'error');
+  if (!usuario || !contrasena) {
+    mostrarMensaje(message, 'Complete usuario/correo y contraseña.', 'error');
     return;
   }
 
   try {
-    const { status, data } = await loginRequest(identificador, contrasena);
+    const { status, data } = await loginRequest(usuario, contrasena);
     if (status === 200 && data.ok && data.data?.token) {
-      localStorage.setItem('token', data.data.token);
-      localStorage.setItem('usuario', JSON.stringify(data.data.usuario));
-      mostrarMensaje(alertBox, data.mensaje || 'Sesión iniciada.', 'success');
-      loginForm.reset();
-      actualizarEstadoVista();
-    } else {
-      mostrarMensaje(alertBox, data.mensaje || 'No fue posible iniciar sesión.', 'error');
+      saveSession(data.data.token, data.data.usuario);
+      mostrarMensaje(message, 'Sesión iniciada correctamente. Redirigiendo...', 'success');
+      // Resolver la ruta desde la URL actual evita problemas al abrir el frontend
+      // desde un servidor local o directamente desde una carpeta.
+      const dashboardUrl = new URL('./dashboard.html', window.location.href).href;
+      window.location.assign(dashboardUrl);
+      return;
     }
+    mostrarMensaje(message, data.mensaje || 'No fue posible iniciar sesión.', 'error');
   } catch {
-    mostrarMensaje(alertBox, 'Error de conexión con ms-auth.', 'error');
+    mostrarMensaje(message, 'Error de conexión con ms-auth.', 'error');
   }
 });
 
-btnLogout?.addEventListener('click', async () => {
-  const token = localStorage.getItem('token');
+export async function cerrarSesion() {
+  const token = getToken();
   try {
-    if (token) {
-      await logoutRequest(token);
-    }
+    if (token) await logoutRequest(token);
   } finally {
-    localStorage.removeItem('token');
-    localStorage.removeItem('usuario');
-    mostrarMensaje(alertBox, 'Sesión cerrada.', 'success');
-    actualizarEstadoVista();
+    clearSession();
   }
-});
+}
 
-navbar?.addEventListener('click', (event) => {
-  const btn = event.target.closest('button[data-view]');
-  if (!btn) return;
-  const vista = btn.dataset.view;
+export async function validarSesion() {
+  const token = getToken();
+  if (!token) return false;
+  try {
+    const { status, data } = await validarSesionRequest(token);
+    if (status === 200 && data.ok) return true;
+  } catch {
+    // La sesión se limpia abajo cuando el servicio no responde.
+  }
+  clearSession();
+  return false;
+}
 
-  ['empleados', 'incapacidades', 'seguimiento'].forEach((nombre) => {
-    const sec = document.getElementById(`${nombre}Section`);
-    if (sec) sec.style.display = nombre === vista ? 'block' : 'none';
+if (form && getToken()) {
+  validarSesion().then((valida) => {
+    if (valida) window.location.replace('./dashboard.html');
   });
-});
-
-actualizarEstadoVista();
+}

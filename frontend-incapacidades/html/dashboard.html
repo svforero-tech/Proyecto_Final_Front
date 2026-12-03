@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resumen General - Gestión de Incapacidades</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Panel de Resumen General</h1>
+    <nav aria-label="Navegación principal">
+      <a href="./dashboard.html">Resumen</a>
+      <a href="./empleados.html">Empleados</a>
+      <a href="./incapacidades.html">Incapacidades</a>
+      <a href="./seguimiento.html">Seguimiento</a>
+      <a href="./login.html" id="btn-logout">Cerrar sesión</a>
+    </nav>
+  </header>
+
+  <main>
+    <p id="dashboard-msg" role="status"></p>
+
+    <section aria-label="Indicadores generales">
+      <article>
+        <h2>Empleados</h2>
+        <p id="resumen-empleados">0</p>
+        <a href="./empleados.html">Ir a Empleados</a>
+      </article>
+
+      <article>
+        <h2>Incapacidades</h2>
+        <p id="resumen-incapacidades">0</p>
+        <a href="./incapacidades.html">Ir a Incapacidades</a>
+      </article>
+
+      <article>
+        <h2>Seguimientos</h2>
+        <p id="resumen-seguimientos">0</p>
+        <a href="./seguimiento.html">Ir a Seguimiento</a>
+      </article>
+    </section>
+
+    <section aria-label="Últimas incapacidades registradas">
+      <h2>Últimas incapacidades</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Empleado</th>
+            <th>Tipo</th>
+            <th>Periodo</th>
+            <th>Días</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="resumen-tabla-incapacidades">
+          <tr><td colspan="6">Cargando resumen...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script type="module" src="../js/dashboard.js"></script>
+</body>
+</html>

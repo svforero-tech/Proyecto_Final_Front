@@ -1,44 +1,20 @@
+import { authHeaders, getToken } from './session.js';
+
 const SEGUIMIENTO_BASE_URL = 'http://127.0.0.1:8004/api/seguimientos';
+async function readResponse(response) { const data = await response.json().catch(() => ({ ok: false, mensaje: 'Respuesta no válida del servidor.' })); return { status: response.status, data }; }
 
-function authHeaders(token) {
-  return {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${token}`,
-  };
-}
-
-export async function listarSeguimientosRequest(token, filtros = {}) {
+export async function listarSeguimientosRequest(token = getToken(), filtros = {}) {
   const params = new URLSearchParams();
   if (filtros.incapacidad_id) params.set('incapacidad_id', filtros.incapacidad_id);
-  if (filtros.estado_seguimiento) params.set('estado_seguimiento', filtros.estado_seguimiento);
-
+  if (filtros.estado) params.set('estado', filtros.estado);
   const query = params.toString() ? `?${params.toString()}` : '';
-  const response = await fetch(`${SEGUIMIENTO_BASE_URL}${query}`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  const data = await response.json();
-  return { status: response.status, data };
+  return readResponse(await fetch(`${SEGUIMIENTO_BASE_URL}${query}`, { headers: authHeaders(token) }));
 }
 
 export async function listarSeguimientosPorIncapacidadRequest(token, incapacidadId) {
-  const response = await fetch(`${SEGUIMIENTO_BASE_URL}/incapacidad/${incapacidadId}`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  const data = await response.json();
-  return { status: response.status, data };
+  return readResponse(await fetch(`${SEGUIMIENTO_BASE_URL}/incapacidad/${incapacidadId}`, { headers: authHeaders(token) }));
 }
 
 export async function crearSeguimientoRequest(token, payload) {
-  const response = await fetch(SEGUIMIENTO_BASE_URL, {
-    method: 'POST',
-    headers: authHeaders(token),
-    body: JSON.stringify(payload),
-  });
-
-  const data = await response.json();
-  return { status: response.status, data };
+  return readResponse(await fetch(SEGUIMIENTO_BASE_URL, { method: 'POST', headers: authHeaders(token, true), body: JSON.stringify(payload) }));
 }

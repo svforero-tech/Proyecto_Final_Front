@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Empleados - Gestión de Incapacidades</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Gestión de Empleados</h1>
+    <nav aria-label="Navegación principal">
+      <a href="./dashboard.html">Resumen</a>
+      <a href="./empleados.html">Empleados</a>
+      <a href="./incapacidades.html">Incapacidades</a>
+      <a href="./seguimiento.html">Seguimiento</a>
+    </nav>
+  </header>
+
+  <main>
+    <p id="empleados-msg" role="status"></p>
+
+    <section aria-label="Registrar o editar empleado">
+      <h2>Registrar empleado</h2>
+      <form id="form-empleado">
+        <input type="hidden" name="id" />
+
+        <label>
+          Nombres
+          <input type="text" name="nombres" required />
+        </label>
+
+        <label>
+          Apellidos
+          <input type="text" name="apellidos" required />
+        </label>
+
+        <label>
+          Documento
+          <input type="text" name="documento" required />
+        </label>
+
+        <label>
+          Correo
+          <input type="email" name="correo" required />
+        </label>
+
+        <label>
+          Teléfono
+          <input type="text" name="telefono" required />
+        </label>
+
+        <label>
+          Cargo
+          <input type="text" name="cargo" required />
+        </label>
+
+        <label>
+          Área
+          <input type="text" name="area" required placeholder="Ej. Tecnologia, RRHH" />
+        </label>
+
+        <label>
+          Fecha de ingreso
+          <input type="date" name="fecha_ingreso" required />
+        </label>
+
+        <label>
+          Estado
+          <select name="estado">
+            <option value="activo">Activo</option>
+            <option value="inactivo">Inactivo</option>
+          </select>
+        </label>
+
+        <button type="submit">Guardar empleado</button>
+      </form>
+    </section>
+
+    <section aria-label="Filtrar empleados">
+      <h2>Filtros</h2>
+      <form id="form-filtros-empleados">
+        <input type="text" name="documento" placeholder="Documento" />
+        <input type="text" name="area" placeholder="Área" />
+        <select name="estado">
+          <option value="">Todos los estados</option>
+          <option value="activo">Activo</option>
+          <option value="inactivo">Inactivo</option>
+        </select>
+        <button type="submit">Filtrar</button>
+      </form>
+    </section>
+
+    <section aria-label="Listado de empleados">
+      <h2>Listado</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre completo</th>
+            <th>Documento</th>
+            <th>Cargo</th>
+            <th>Área</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-empleados-body">
+          <tr><td colspan="7">Cargando empleados...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script type="module" src="../js/empleados.js"></script>
+<script type="module" src="../js/logout.js"></script></body>
+</html>

@@ -1,175 +1,92 @@
 import {
-  listarIncapacidadesRequest,
-  crearIncapacidadRequest,
-  actualizarIncapacidadRequest,
-  cambiarEstadoIncapacidadRequest,
+  actualizarIncapacidadRequest, cambiarEstadoIncapacidadRequest, crearIncapacidadRequest,
+  finalizarIncapacidadRequest, listarIncapacidadesRequest,
 } from './services/incapacidades_service.js';
+import { getToken, requireSession } from './services/session.js';
+import { escapeHtml, mostrarMensaje } from './components/ui_components.js';
 
-function getToken() {
-  return localStorage.getItem('auth_token') || '';
-}
+const form = document.getElementById('form-incapacidad');
+const filtrosForm = document.getElementById('form-filtros-incapacidades');
+const tbody = document.getElementById('tabla-incapacidades-body');
+const message = document.getElementById('incapacidades-msg');
 
-function showMessage(containerId, message, isError = false) {
-  const el = document.getElementById(containerId);
-  if (!el) return;
-  el.textContent = message;
-  el.dataset.state = isError ? 'error' : 'success';
+function payloadFromForm() {
+  const data = new FormData(form);
+  return {
+    empleado_id: Number(data.get('empleado_id')),
+    tipo: data.get('tipo'),
+    diagnostico_general: String(data.get('diagnostico_general') || '').trim(),
+    entidad_medica: String(data.get('entidad_medica') || '').trim(),
+    fecha_inicio: data.get('fecha_inicio'),
+    fecha_fin: data.get('fecha_fin'),
+    observaciones: String(data.get('observaciones') || '').trim(),
+    estado: data.get('estado') || 'registrada',
+  };
 }
 
 export async function cargarIncapacidades(filtros = {}) {
-  const token = getToken();
-  if (!token) {
-    showMessage('incapacidades-msg', 'Debes iniciar sesión para consultar incapacidades.', true);
-    return [];
-  }
-
   try {
-    const { status, data } = await listarIncapacidadesRequest(token, filtros);
-    if (status !== 200 || !data.ok) {
-      showMessage('incapacidades-msg', data.mensaje || 'No fue posible cargar las incapacidades.', true);
-      return [];
+    const { status, data } = await listarIncapacidadesRequest(getToken(), filtros);
+    if (status !== 200 || !data.ok) throw new Error(data.mensaje || 'No fue posible cargar las incapacidades.');
+    const items = Array.isArray(data.data) ? data.data : [];
+    tbody.replaceChildren();
+    if (!items.length) { tbody.innerHTML = '<tr><td colspan="8">No hay incapacidades registradas.</td></tr>'; return items; }
+    for (const item of items) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${escapeHtml(item.id)}</td><td>${escapeHtml(item.empleado_id)}</td><td>${escapeHtml(item.tipo)}</td><td>${escapeHtml(item.fecha_inicio)} → ${escapeHtml(item.fecha_fin)}</td><td>${escapeHtml(item.dias_incapacidad)}</td><td>${escapeHtml(item.entidad_medica)}</td><td>${escapeHtml(item.estado)}</td><td>
+        <button type="button" data-action="editar" data-id="${escapeHtml(item.id)}">Editar</button>
+        <button type="button" data-action="estado" data-id="${escapeHtml(item.id)}" data-estado="aprobada">Aprobar</button>
+        <button type="button" data-action="finalizar" data-id="${escapeHtml(item.id)}">Finalizar</button>
+      </td>`;
+      tbody.appendChild(tr);
     }
-
-    const lista = Array.isArray(data.data) ? data.data : [];
-    renderizarTablaIncapacidades(lista);
-    return lista;
-  } catch (error) {
-    showMessage('incapacidades-msg', 'Error de conexión con el servicio de incapacidades.', true);
-    return [];
-  }
+    return items;
+  } catch (error) { mostrarMensaje(message, error.message || 'Error de conexión.', 'error'); return []; }
 }
 
-export function renderizarTablaIncapacidades(incapacidades) {
-  const tbody = document.getElementById('tabla-incapacidades-body');
-  if (!tbody) return;
-
-  tbody.innerHTML = '';
-
-  if (incapacidades.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7">No hay incapacidades registradas.</td></tr>';
-    return;
+async function editarDesdeRegistro(id) {
+  const item = (await cargarIncapacidades()).find((registro) => Number(registro.id) === id);
+  if (!item) return;
+  for (const [name, value] of Object.entries({ ...item, diagnostico_general: item.diagnostico_general || '' })) {
+    if (form.elements[name]) form.elements[name].value = value ?? '';
   }
-
-  incapacidades.forEach((item) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${item.id ?? ''}</td>
-      <td>${item.empleado_id ?? ''}</td>
-      <td>${item.tipo ?? ''}</td>
-      <td>${item.fecha_inicio ?? ''} → ${item.fecha_fin ?? ''}</td>
-      <td>${item.dias ?? ''}</td>
-      <td>${item.estado ?? ''}</td>
-      <td>
-        <button type="button" data-action="estado" data-id="${item.id}" data-estado="en_revision">En revisión</button>
-        <button type="button" data-action="estado" data-id="${item.id}" data-estado="aprobada">Aprobar</button>
-        <button type="button" data-action="estado" data-id="${item.id}" data-estado="rechazada">Rechazar</button>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
+  form.elements.id.value = item.id;
+  form.querySelector('button[type="submit"]').textContent = 'Actualizar incapacidad';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-export async function guardarIncapacidad(payload, idEdicion = null) {
-  const token = getToken();
-  if (!token) {
-    showMessage('incapacidades-msg', 'Sesión no encontrada.', true);
-    return null;
-  }
-
+form?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const payload = payloadFromForm();
+  if (payload.fecha_fin < payload.fecha_inicio) { mostrarMensaje(message, 'La fecha final no puede ser anterior a la fecha inicial.', 'error'); return; }
   try {
-    const { status, data } = idEdicion
-      ? await actualizarIncapacidadRequest(token, idEdicion, payload)
-      : await crearIncapacidadRequest(token, payload);
-
-    if ((status !== 200 && status !== 201) || !data.ok) {
-      showMessage('incapacidades-msg', data.mensaje || 'No se pudo guardar la incapacidad.', true);
-      return null;
-    }
-
-    showMessage('incapacidades-msg', data.mensaje || 'Incapacidad guardada correctamente.');
+    const id = Number(form.elements.id.value || 0);
+    const result = id ? await actualizarIncapacidadRequest(getToken(), id, payload) : await crearIncapacidadRequest(getToken(), payload);
+    if ((result.status !== 200 && result.status !== 201) || !result.data.ok) throw new Error(result.data.mensaje || 'No se pudo guardar la incapacidad.');
+    mostrarMensaje(message, result.data.mensaje || 'Incapacidad guardada correctamente.');
+    form.reset(); form.elements.id.value = ''; form.querySelector('button[type="submit"]').textContent = 'Guardar incapacidad';
     await cargarIncapacidades();
-    return data.data;
-  } catch (error) {
-    showMessage('incapacidades-msg', 'Error de conexión al guardar la incapacidad.', true);
-    return null;
-  }
-}
-
-export async function actualizarEstadoIncapacidad(id, nuevoEstado) {
-  const token = getToken();
-  if (!token) {
-    showMessage('incapacidades-msg', 'Sesión no encontrada.', true);
-    return null;
-  }
-
-  try {
-    const { status, data } = await cambiarEstadoIncapacidadRequest(token, id, nuevoEstado);
-    if (status !== 200 || !data.ok) {
-      showMessage('incapacidades-msg', data.mensaje || 'No se pudo cambiar el estado.', true);
-      return null;
-    }
-
-    showMessage('incapacidades-msg', data.mensaje || 'Estado actualizado.');
-    await cargarIncapacidades();
-    return data.data;
-  } catch (error) {
-    showMessage('incapacidades-msg', 'Error de conexión al actualizar el estado.', true);
-    return null;
-  }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  const form = document.getElementById('form-incapacidad');
-  const filtroForm = document.getElementById('form-filtros-incapacidades');
-  const tbody = document.getElementById('tabla-incapacidades-body');
-
-  if (document.getElementById('tabla-incapacidades-body')) {
-    cargarIncapacidades();
-  }
-
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const formData = new FormData(form);
-      const idEdicion = formData.get('id') ? Number(formData.get('id')) : null;
-
-      const payload = {
-        empleado_id: Number(formData.get('empleado_id')),
-        tipo: formData.get('tipo')?.trim() || 'general',
-        diagnostico: formData.get('diagnostico')?.trim() || '',
-        fecha_inicio: formData.get('fecha_inicio'),
-        fecha_fin: formData.get('fecha_fin'),
-        dias: formData.get('dias') ? Number(formData.get('dias')) : undefined,
-        observaciones: formData.get('observaciones')?.trim() || '',
-        estado: formData.get('estado') || 'registrada',
-      };
-
-      const saved = await guardarIncapacidad(payload, idEdicion);
-      if (saved) {
-        form.reset();
-      }
-    });
-  }
-
-  if (filtroForm) {
-    filtroForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const formData = new FormData(filtroForm);
-      await cargarIncapacidades({
-        empleado_id: formData.get('empleado_id')?.trim() || '',
-        estado: formData.get('estado')?.trim() || '',
-        tipo: formData.get('tipo')?.trim() || '',
-      });
-    });
-  }
-
-  if (tbody) {
-    tbody.addEventListener('click', async (e) => {
-      const btn = e.target.closest('button[data-action="estado"]');
-      if (!btn) return;
-      const id = Number(btn.dataset.id);
-      const nuevoEstado = btn.dataset.estado;
-      await actualizarEstadoIncapacidad(id, nuevoEstado);
-    });
-  }
+  } catch (error) { mostrarMensaje(message, error.message || 'Error de conexión.', 'error'); }
 });
+
+filtrosForm?.addEventListener('submit', (event) => {
+  event.preventDefault(); const data = new FormData(filtrosForm);
+  cargarIncapacidades({ empleado_id: data.get('empleado_id'), estado: data.get('estado'), tipo: data.get('tipo'), fecha: data.get('fecha') });
+});
+
+tbody?.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-action]'); if (!button) return;
+  const id = Number(button.dataset.id);
+  try {
+    const result = button.dataset.action === 'editar'
+      ? (await editarDesdeRegistro(id), null)
+      : button.dataset.action === 'finalizar'
+        ? await finalizarIncapacidadRequest(getToken(), id)
+        : await cambiarEstadoIncapacidadRequest(getToken(), id, button.dataset.estado);
+    if (result && (result.status !== 200 || !result.data.ok)) throw new Error(result.data.mensaje || 'No se pudo actualizar.');
+    if (result) { mostrarMensaje(message, result.data.mensaje || 'Incapacidad actualizada.'); await cargarIncapacidades(); }
+  } catch (error) { mostrarMensaje(message, error.message || 'Error de conexión.', 'error'); }
+});
+
+const token = await requireSession();
+if (token) cargarIncapacidades();

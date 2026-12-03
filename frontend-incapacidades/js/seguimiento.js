@@ -1,136 +1,42 @@
-import {
-  listarSeguimientosRequest,
-  listarSeguimientosPorIncapacidadRequest,
-  crearSeguimientoRequest,
-} from './services/seguimiento_service.js';
+import { crearSeguimientoRequest, listarSeguimientosPorIncapacidadRequest, listarSeguimientosRequest } from './services/seguimiento_service.js';
+import { getToken, requireSession } from './services/session.js';
+import { escapeHtml, mostrarMensaje } from './components/ui_components.js';
 
-function getToken() {
-  return localStorage.getItem('auth_token') || '';
-}
-
-function showMessage(containerId, message, isError = false) {
-  const el = document.getElementById(containerId);
-  if (!el) return;
-  el.textContent = message;
-  el.dataset.state = isError ? 'error' : 'success';
-}
+const form = document.getElementById('form-seguimiento');
+const filtrosForm = document.getElementById('form-filtros-seguimiento');
+const container = document.getElementById('lista-seguimientos');
+const message = document.getElementById('seguimiento-msg');
 
 export async function cargarSeguimientos(filtros = {}) {
-  const token = getToken();
-  if (!token) {
-    showMessage('seguimiento-msg', 'Debes iniciar sesión para ver el seguimiento.', true);
-    return [];
-  }
-
   try {
-    const response = filtros.incapacidad_id && !filtros.estado_seguimiento
-      ? await listarSeguimientosPorIncapacidadRequest(token, filtros.incapacidad_id)
-      : await listarSeguimientosRequest(token, filtros);
-
-    const { status, data } = response;
-    if (status !== 200 || !data.ok) {
-      showMessage('seguimiento-msg', data.mensaje || 'No fue posible cargar el seguimiento.', true);
-      return [];
+    const response = filtros.incapacidad_id && !filtros.estado
+      ? await listarSeguimientosPorIncapacidadRequest(getToken(), filtros.incapacidad_id)
+      : await listarSeguimientosRequest(getToken(), filtros);
+    if (response.status !== 200 || !response.data.ok) throw new Error(response.data.mensaje || 'No fue posible cargar el seguimiento.');
+    const registros = Array.isArray(response.data.data) ? response.data.data : [];
+    container.replaceChildren();
+    if (!registros.length) { container.innerHTML = '<p>No hay registros de seguimiento.</p>'; return registros; }
+    for (const seg of registros) {
+      const card = document.createElement('article'); card.className = 'seguimiento-item';
+      card.innerHTML = `<strong>Incapacidad #${escapeHtml(seg.incapacidad_id)}</strong> — <span>${escapeHtml(seg.estado)}</span><small> (${escapeHtml(seg.fecha)})</small><p>${escapeHtml(seg.comentario)}</p><small>Responsable: ${escapeHtml(seg.usuario_responsable)}</small>`;
+      container.appendChild(card);
     }
-
-    const registros = Array.isArray(data.data) ? data.data : [];
-    renderizarListaSeguimientos(registros);
     return registros;
-  } catch (error) {
-    showMessage('seguimiento-msg', 'Error de conexión con el servicio de seguimiento.', true);
-    return [];
-  }
+  } catch (error) { mostrarMensaje(message, error.message || 'Error de conexión.', 'error'); return []; }
 }
 
-export function renderizarListaSeguimientos(seguimientos) {
-  const contenedor = document.getElementById('lista-seguimientos');
-  if (!contenedor) return;
-
-  contenedor.innerHTML = '';
-
-  if (seguimientos.length === 0) {
-    contenedor.innerHTML = '<p>No hay registros de seguimiento para mostrar.</p>';
-    return;
-  }
-
-  seguimientos.forEach((seg) => {
-    const card = document.createElement('article');
-    card.className = 'seguimiento-item';
-    card.innerHTML = `
-      <div>
-        <strong>Incapacidad #${seg.incapacidad_id ?? ''}</strong> —
-        <span>${seg.estado_seguimiento ?? ''}</span>
-        <small>(${seg.fecha_seguimiento ?? ''})</small>
-      </div>
-      <p>${seg.descripcion ?? ''}</p>
-    `;
-    contenedor.appendChild(card);
-  });
-}
-
-export async function registrarSeguimiento(payload) {
-  const token = getToken();
-  if (!token) {
-    showMessage('seguimiento-msg', 'Sesión no encontrada.', true);
-    return null;
-  }
-
+form?.addEventListener('submit', async (event) => {
+  event.preventDefault(); const data = new FormData(form);
+  const payload = { incapacidad_id: Number(data.get('incapacidad_id')), fecha: data.get('fecha') || undefined, estado: data.get('estado'), comentario: String(data.get('comentario') || '').trim() };
+  if (!payload.comentario) { mostrarMensaje(message, 'El comentario es obligatorio.', 'error'); return; }
   try {
-    const { status, data } = await crearSeguimientoRequest(token, payload);
-    if ((status !== 200 && status !== 201) || !data.ok) {
-      showMessage('seguimiento-msg', data.mensaje || 'No se pudo registrar el seguimiento.', true);
-      return null;
-    }
-
-    showMessage('seguimiento-msg', data.mensaje || 'Seguimiento registrado correctamente.');
-    await cargarSeguimientos({ incapacidad_id: payload.incapacidad_id });
-    return data.data;
-  } catch (error) {
-    showMessage('seguimiento-msg', 'Error de conexión al registrar el seguimiento.', true);
-    return null;
-  }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  const form = document.getElementById('form-seguimiento');
-  const filtroForm = document.getElementById('form-filtros-seguimiento');
-
-  if (document.getElementById('lista-seguimientos')) {
-    cargarSeguimientos();
-  }
-
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const formData = new FormData(form);
-      const incapacidadId = Number(formData.get('incapacidad_id'));
-
-      const payload = {
-        incapacidad_id: incapacidadId,
-        fecha_seguimiento: formData.get('fecha_seguimiento') || undefined,
-        estado_seguimiento: formData.get('estado_seguimiento') || 'en_revision',
-        descripcion: formData.get('descripcion')?.trim() || '',
-      };
-
-      const creado = await registrarSeguimiento(payload);
-      if (creado) {
-        form.reset();
-        const inputIncapacidad = form.querySelector('[name="incapacidad_id"]');
-        if (inputIncapacidad && incapacidadId) {
-          inputIncapacidad.value = incapacidadId;
-        }
-      }
-    });
-  }
-
-  if (filtroForm) {
-    filtroForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const formData = new FormData(filtroForm);
-      await cargarSeguimientos({
-        incapacidad_id: formData.get('incapacidad_id')?.trim() || '',
-        estado_seguimiento: formData.get('estado_seguimiento')?.trim() || '',
-      });
-    });
-  }
+    const result = await crearSeguimientoRequest(getToken(), payload);
+    if ((result.status !== 200 && result.status !== 201) || !result.data.ok) throw new Error(result.data.mensaje || 'No se pudo registrar el seguimiento.');
+    mostrarMensaje(message, result.data.mensaje || 'Seguimiento registrado correctamente.'); form.reset(); await cargarSeguimientos({ incapacidad_id: payload.incapacidad_id });
+  } catch (error) { mostrarMensaje(message, error.message || 'Error de conexión.', 'error'); }
 });
+
+filtrosForm?.addEventListener('submit', (event) => { event.preventDefault(); const data = new FormData(filtrosForm); cargarSeguimientos({ incapacidad_id: data.get('incapacidad_id'), estado: data.get('estado') }); });
+
+const token = await requireSession();
+if (token) cargarSeguimientos();
