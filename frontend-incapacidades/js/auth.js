@@ -20,6 +20,7 @@ form?.addEventListener('submit', async (event) => {
     const { status, data } = await loginRequest(usuario, contrasena);
     if (status === 200 && data.ok && data.data?.token) {
       saveSession(data.data.token, data.data.usuario);
+      sessionStorage.setItem('welcome_message', '¡Bienvenido!');
       mostrarMensaje(message, 'Sesión iniciada correctamente. Redirigiendo...', 'success');
       // Resolver la ruta desde la URL actual evita problemas al abrir el frontend
       // desde un servidor local o directamente desde una carpeta.

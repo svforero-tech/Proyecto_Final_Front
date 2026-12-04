@@ -3,6 +3,7 @@ import { listarIncapacidadesRequest } from './services/incapacidades_service.js'
 import { listarSeguimientosRequest } from './services/seguimiento_service.js';
 import { logoutRequest } from './services/auth_service.js';
 import { clearSession, getToken, requireSession } from './services/session.js';
+import { mostrarMensaje } from './components/ui_components.js';
 
 function setText(id, value) { const element = document.getElementById(id); if (element) element.textContent = value; }
 
@@ -24,11 +25,16 @@ async function cargarResumen(token) {
         .forEach((value) => { const cell = document.createElement('td'); cell.textContent = value ?? ''; row.appendChild(cell); });
       tbody.appendChild(row);
     });
-  } catch { if (message) message.textContent = 'No fue posible consultar los microservicios.'; }
+  } catch { mostrarMensaje(message, 'No fue posible consultar los microservicios.', 'error'); }
 }
 
 const token = await requireSession();
 if (token) {
+  const welcomeMessage = sessionStorage.getItem('welcome_message');
+  if (welcomeMessage) {
+    mostrarMensaje(document.getElementById('dashboard-msg'), welcomeMessage, 'success');
+    sessionStorage.removeItem('welcome_message');
+  }
   cargarResumen(token);
   document.getElementById('btn-logout')?.addEventListener('click', async (event) => {
     event.preventDefault();

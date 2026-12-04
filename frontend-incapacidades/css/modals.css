@@ -1,11 +1,13 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.5);
+  z-index: 20;
+  background: rgba(15, 4, 6, 0.72);
   display: none;
   align-items: center;
   justify-content: center;
   padding: 16px;
+  backdrop-filter: blur(8px);
 }
 
 .modal-backdrop.is-open {
@@ -13,10 +15,12 @@
 }
 
 .modal-card {
-  background: #fff;
+  background: var(--plum);
+  color: var(--rose);
   width: 100%;
-  max-width: 520px;
-  border-radius: 10px;
-  padding: 20px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+  max-width: 620px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 30px;
+  box-shadow: var(--shadow);
 }

@@ -9,11 +9,27 @@ export function escapeHtml(value = '') {
 
 export function mostrarMensaje(container, texto, tipo = 'success') {
   if (!container) return;
-  container.replaceChildren();
+  let region = document.getElementById('toast-region');
+  if (!region) {
+    region = document.createElement('div');
+    region.id = 'toast-region';
+    region.className = 'toast-region';
+    region.setAttribute('aria-live', 'polite');
+    region.setAttribute('role', 'status');
+    document.body.appendChild(region);
+  }
+  region.replaceChildren();
   const message = document.createElement('div');
   message.className = `msg msg--${tipo}`;
   message.textContent = texto;
-  container.appendChild(message);
+  region.appendChild(message);
+  window.setTimeout(() => {
+    if (!message.isConnected) return;
+    message.classList.add('is-leaving');
+    window.setTimeout(() => {
+      if (message.isConnected) message.remove();
+    }, 450);
+  }, 3600);
 }
 
 export function renderBadgeEstado(estado = '') {
